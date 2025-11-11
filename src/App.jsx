@@ -65,42 +65,69 @@ const MainContent = () => {
   //   const connectionStatus = isConnected ? "✅ CONNECTED" : "❌ DISCONNECTED";
 
   return (
+    // <div style={{ padding: "20px" }}>
+    //   {/* ... (existing headers, status, etc.) ... */}
+
+    //   <h2>Test Runner Controls</h2>
+    //   <div style={{ display: "flex", gap: "10px" }}>
+    //     {scenarios.map((scenarioName) => (
+    //       <button
+    //         key={scenarioName}
+    //         // 💡 Click Handler: Calls runScenario with the selected name
+    //         onClick={() => runScenario(scenarioName, cpId)}
+    //         // Button is disabled until the simulator is connected and booted
+    //         disabled={!isRunnerReady}
+    //       >
+    //         Run: **{scenarioName}**
+    //       </button>
+    //     ))}
+    //   </div>
+
+    //   {/* 2. CSMS Command Simulation (CSMS-Initiated Scenarios)
+    //   <h2>CSMS Command Simulation (API Trigger)</h2>
+    //   <div style={{ display: "flex", gap: "10px" }}>
+    //     <button
+    //       onClick={simulateRemoteStart}
+    //       disabled={!isRunnerReady} // Disable if the CP isn't connected
+    //       style={{ backgroundColor: "#4CAF50", color: "white", border: "none" }}
+    //     >
+    //       Simulate **RemoteStartTransaction**
+    //     </button>
+    //     <button disabled={true} title="Not Implemented Yet">
+    //       Simulate RemoteStop
+    //     </button>
+    //   </div>
+    //   <hr />
+
+    //   */}
+
+    //
+    // </div>
     <div style={{ padding: "20px" }}>
-      {/* ... (existing headers, status, etc.) ... */}
-
       <h2>Test Runner Controls</h2>
-      <div style={{ display: "flex", gap: "10px" }}>
-        {scenarios.map((scenarioName) => (
-          <button
-            key={scenarioName}
-            // 💡 Click Handler: Calls runScenario with the selected name
-            onClick={() => runScenario(scenarioName, cpId)}
-            // Button is disabled until the simulator is connected and booted
-            disabled={!isRunnerReady}
-          >
-            Run: **{scenarioName}**
-          </button>
-        ))}
-      </div>
 
-      {/* 2. CSMS Command Simulation (CSMS-Initiated Scenarios)
-      <h2>CSMS Command Simulation (API Trigger)</h2>
       <div style={{ display: "flex", gap: "10px" }}>
         <button
-          onClick={simulateRemoteStart}
-          disabled={!isRunnerReady} // Disable if the CP isn't connected
-          style={{ backgroundColor: "#4CAF50", color: "white", border: "none" }}
+          onClick={() => runScenario("scenario1", cpId)}
+          disabled={!isRunnerReady}
         >
-          Simulate **RemoteStartTransaction**
+          Run: Scenario 1
         </button>
-        <button disabled={true} title="Not Implemented Yet">
-          Simulate RemoteStop
+
+        <button
+          onClick={() => runScenario("scenario2", cpId)}
+          disabled={!isRunnerReady}
+        >
+          Run: Scenario 2
+        </button>
+
+        <button
+          onClick={() => runScenario("scenario3", cpId)}
+          disabled={!isRunnerReady}
+        >
+          Run: Scenario 3
         </button>
       </div>
-      <hr />
-      
-      */}
-
       <LogMonitor cpId={cpId} />
     </div>
   );

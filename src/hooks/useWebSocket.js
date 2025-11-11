@@ -1,79 +1,116 @@
 // src/hooks/useWebSocket.js
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from "react";
+import { handleGetConfiguration } from "../handlers/ocppHandler";
 
-// This hook manages the raw WebSocket connection lifecycle.
 export const useWebSocket = (baseUrl, cpId, onMessageReceived) => {
-    const [isConnected, setIsConnected] = useState(false);
-    const wsRef = useRef(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const wsRef = useRef(null);
 
-    const connect = useCallback(() => {
-        if (!baseUrl || !cpId) return;
-        console.log("first baseUrl", baseUrl)
-        // Use the user-provided config to build the connection URL
-        const socketUrl = `${baseUrl}/${cpId}`;
-        const ws = new WebSocket(socketUrl, ["ocpp1.6"]);
+  // 🔹 Send Result Helper (placed INSIDE hook)
+  const sendResult = useCallback((messageId, payload) => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      console.warn("WebSocket not open. Cannot send result.");
+      return;
+    }
 
-        ws.onopen = () => setIsConnected(true);
-        ws.onclose = () => setIsConnected(false);
-        ws.onerror = (e) => {
-            console.error("WS Error:", e);
-            setIsConnected(false);
-        };
+    console.log("payload=========>>>>>>>", payload);
+    const response = [3, messageId, payload];
 
-        ws.onmessage = (event) => {
-            try {
-                console.log("event", event)
-                const message = JSON.parse(event.data);
-                if (onMessageReceived) {
-                    onMessageReceived(message);
-                }
-                // Parse the raw JSON message from the backend
-                // setLastMessage(JSON.parse(event.data));
-            } catch (e) {
-                console.error("Failed to parse incoming message:", event.data);
-                // Handle raw text messages or corrupted data if necessary
-            }
-        };
+    if (payload.status === "Rejected") {
+      console.error(`❌ Rejected response: ${JSON.stringify(response)}`);
+    } else {
+      console.log(`📤 Sending result: ${JSON.stringify(response)}`);
+    }
 
-        wsRef.current = ws;
-    }, [
-        baseUrl,
-        cpId,
-        onMessageReceived
-    ]);
+    wsRef.current.send(JSON.stringify(response));
+  }, []);
 
-    const disconnect = useCallback(() => {
-        if (wsRef.current) {
-            wsRef.current.close();
-            wsRef.current = null;
-            setIsConnected(false); // Manually ensure state is updated
+  // 🔹 Connect WebSocket
+  const connect = useCallback(() => {
+    if (!baseUrl || !cpId) return;
+    console.log("Connecting to:", baseUrl);
+
+    const socketUrl = `${baseUrl}/${cpId}`;
+    const ws = new WebSocket(socketUrl, ["ocpp1.6"]);
+
+    ws.onopen = () => setIsConnected(true);
+    ws.onclose = () => setIsConnected(false);
+    ws.onerror = (e) => {
+      console.error("WS Error:", e);
+      setIsConnected(false);
+    };
+
+    ws.onmessage = async (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        const [messageType, messageId, action, payload] = message;
+        console.log("📥 Received message:", message);
+
+        if (messageType === 2) {
+          console.log(`📥 Received ${action} from CSMS`);
+
+          switch (action) {
+            case "GetConfiguration":
+              handleGetConfiguration(message, sendResult);
+              break;
+            case "ChangeConfiguration":
+              //   handleChangeConfiguration(payload, sendResult);
+              //   const responseayload = [3, messageId, { status }];
+              //   ws.send(JSON.stringify(responseayload));
+              //   console.log(
+              //     `📤 Sent ChangeConfiguration.conf with status=${status}`
+              //   );
+              break;
+            case "RemoteStartTransaction":
+              // handleRemoteStartTransaction(messageId);
+              break;
+            case "RemoteStopTransaction":
+              // handleRemoteStopTransaction(messageId);
+              break;
+            default:
+              console.warn(`⚠️ Unsupported action received: ${action}`);
+          }
+        } else {
+          console.log("📩 Non-Request message received:", message);
         }
-    }, [wsRef]); // Only depends on the ref
+      } catch (e) {
+        console.error("Failed to parse incoming message:", event.data);
+      }
+    };
 
-    useEffect(() => {
-        // If the configuration exists, connect; otherwise, ensure disconnected
-        if (!baseUrl || !cpId) {
-            disconnect(); // Ensure disconnection if config is removed
-            return;
-        }
+    wsRef.current = ws;
+  }, [baseUrl, cpId, sendResult]); // include sendResult in deps
 
-        connect();
+  // 🔹 Disconnect
+  const disconnect = useCallback(() => {
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+      setIsConnected(false);
+    }
+  }, []);
 
-        // Cleanup function: Closes the previous connection on unmount or dependency change
-        return () => {
-            disconnect();
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [baseUrl, cpId, disconnect]);
+  // 🔹 Auto connect/disconnect on mount
+  useEffect(() => {
+    if (!baseUrl || !cpId) {
+      disconnect();
+      return;
+    }
 
-    const sendMessage = useCallback((message) => {
-        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-            wsRef.current.send(message);
-            return true;
-        }
-        console.warn("WebSocket not open. Cannot send message.");
-        return false;
-    }, [wsRef]);
+    connect();
+    return () => disconnect();
+  }, [baseUrl, cpId, connect, disconnect]);
 
-    return { isConnected, sendMessage };
+  // 🔹 Manual Send
+  const sendMessage = useCallback((message) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(message);
+      return true;
+    }
+    console.warn("WebSocket not open. Cannot send message.");
+    return false;
+  }, []);
+
+  // ✅ Return all functions
+  return { isConnected, sendMessage, sendResult };
 };
